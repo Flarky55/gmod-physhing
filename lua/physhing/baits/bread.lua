@@ -1,6 +1,6 @@
 local CATCH_TYPE = physhing.CATCH_TYPE
 
-local BAIT = physhing.DefineBait("bread", {})
+local BAIT = physhing.baits.Define("bread", {})
 
 BAIT.Name        = "Хлеб"
 BAIT.Description = "Полный bread"

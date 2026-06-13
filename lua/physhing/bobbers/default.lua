@@ -1,4 +1,4 @@
-local FLOAT = physhing.DefineBobber( "default", {} )
+local FLOAT = physhing.bobbers.Define( "default", {} )
 
 FLOAT.Name          = "Поплавок"
 FLOAT.Description   = "Обычный поплавок"

@@ -1,6 +1,6 @@
 local CATCH_TYPE = physhing.CATCH_TYPE
 
-local FISH = physhing.DefineCatch( "fish/bread", {} )
+local FISH = physhing.catches.Define( "fish/bread", {} )
 
 FISH.Type = CATCH_TYPE.FISH
 

@@ -25,7 +25,7 @@ if CLIENT then
     end
 end
 
-function SWEP:CalculateFishingLinePosition()
+function SWEP:CalculateFishingLineOrigin()
     local att = self:GetOwner():GetLookupAttachment("anim_attachment_S")
     if att == nil then return nil end
 

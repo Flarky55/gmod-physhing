@@ -1,6 +1,6 @@
 local CATCH_TYPE = physhing.CATCH_TYPE
 
-local ITEM = physhing.DefineCatch( "item/boot", {} )
+local ITEM = physhing.catches.Define( "item/boot", {} )
 
 ITEM.Type = CATCH_TYPE.ITEM
 

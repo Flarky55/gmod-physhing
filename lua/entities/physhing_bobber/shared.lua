@@ -13,13 +13,13 @@ function ENT:Initialize()
         physobj:SetBuoyancyRatio(1.0)
 
 
-        local bait = ents.Create(self.BaitClass)
-        bait:SetPos(self:GetPos())
-        bait:Spawn()
-        self.m_entBait = bait
+        local entHook = ents.Create(self.HookClass)
+        entHook:SetPos(self:GetPos())
+        entHook:Spawn()
+        self.m_entHook = entHook
 
         local rope = constraint.Rope(
-            self, bait,
+            self, entHook,
             0, 0,
             vector_origin, vector_origin,
             50, nil, nil, 0.5,
@@ -31,6 +31,6 @@ end
 
 function ENT:OnRemove()
     if SERVER then
-        self.m_entBait:Remove()
+        self.m_entHook:Remove()
     end
 end

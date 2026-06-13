@@ -9,9 +9,9 @@ SWEP.Spawnable = true
 SWEP.ViewModel           = "models/weapons/c_arms.mdl"
 SWEP.WorldModel          = "models/props_c17/pushbroom.mdl"
 
-if CLIENT then
-    SWEP.UseIndependentModel = true
+SWEP.UseIndependentModel = true
 
+if CLIENT then
     function SWEP:CalculateWorldModelTransform()
         local att = self:GetOwner():GetLookupAttachment("anim_attachment_S")
         if att == nil then return nil, nil end
