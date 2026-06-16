@@ -3,6 +3,9 @@ include("shared.lua")
 function SWEP:DrawHUD()
     -- if not self.m_bInitialized then return end
 
+    draw.SimpleText(Format("pitch: %.5f, yaw: %.5f", self:GetPosePitch(), self:GetPoseYaw()), "DermaLarge", ScrW() * .5, ScrH() * .5 - 64,
+        color_white)
+
     draw.SimpleText(Format("%.5f, %.5f", self.m_fCastFraction, self.m_fCastForce), "DermaLarge", ScrW() * .5, ScrH() * .5,
         color_white)
 
