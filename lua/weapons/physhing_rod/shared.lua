@@ -113,7 +113,10 @@ end )
 
 function SWEP:SetupDataTables()
     self:NetworkVar( "Float", "PosePitch" )
+    self:NetworkVar( "Float", "PosePitchTarget" )
     self:NetworkVar( "Float", "PoseYaw" )
+    self:NetworkVar( "Float", "PoseYawTarget" )
+    self:NetworkVar( "Float", "NextPoseDecayTime" )
 end
 
 function SWEP:Initialize()
@@ -122,16 +125,8 @@ function SWEP:Initialize()
     self.m_fFOVDecreaseFrom     = 0.0
     self.m_fFOVDecreaseTo       = 0.0
 
-    -- self.m_fPosePitch   = 0.0
-    -- self.m_fPoseYaw     = 0.0
-
-    self.m_fPoseYawTarget = 0.0
-
-    self.m_fPosePitchTarget = 0.0
-    self.m_fPosePitchDecayFraction  = 0.0
-    self.m_fPosePitchDecayFrom      = 0.0
-    self.m_fPosePitchDecayTo        = 0.0
-    self.m_fNextPoseDecayTime   = 0.0
+    self.m_fPosePitchVelocity   = 0.0
+    self.m_fPoseYawVelocity     = 0.0
 
     self.m_fCastFraction    = 0.0
     self.m_fCastForce       = 0.0
@@ -199,17 +194,23 @@ function SWEP:Think()
         local fraction = math.min( 1.0, self.m_fFOVDecreaseFraction + step )
 
         self.m_fFOVDecreaseFraction = fraction
-        self.m_fFOVDecrease         = Lerp(math.ease.InOutCubic(fraction), self.m_fFOVDecreaseFrom, self.m_fFOVDecreaseTo)
+        self.m_fFOVDecrease         = Lerp( math.ease.InOutCubic( fraction ), self.m_fFOVDecreaseFrom, self.m_fFOVDecreaseTo )
     end
 
-    if self.m_fNextPoseDecayTime < CurTime() then
-        local step = (1 / 1) * FrameTime()
-        -- local fraction = math.min( 1.0, (CurTime() - self.m_fNextPoseDecayTime) / 1.0 )
+    local yawCurrent, yawTarget = self:GetPoseYaw(), self:GetPoseYawTarget()
+    if not math.IsNearlyEqual( yawCurrent, yawTarget, 1e-2 ) then
+        local yaw, velocity = math.SmoothDamp( yawCurrent, yawTarget, self.m_fPoseYawVelocity or 0.0, 0.3 )
 
-        -- local yaw = Lerp( fraction, self:GetPoseYaw(), self.m_fPoseYawTarget )
-        -- self:SetPoseYaw( yaw )
+        self:SetPoseYaw( yaw )
+        self.m_fPoseYawVelocity = velocity
+    end
 
-        -- local a = Lerp( fraction, self.m_fPosePitchDecayFrom, self.m_fPosePitchDecayTo )
+    local pitchCurrent, pitchTarget = self:GetPosePitch(), self:GetPosePitchTarget()
+    if not math.IsNearlyEqual( pitchCurrent, pitchTarget, 1e-2 ) then
+        local pitch, velocity = math.SmoothDamp( pitchCurrent, pitchTarget, self.m_fPosePitchVelocity or 0.0, 0.3 )
+
+        self:SetPosePitch( pitch )
+        self.m_fPosePitchVelocity = velocity
     end
 
 
@@ -238,18 +239,18 @@ function SWEP:Think()
         if not self.m_bFocused then
             self.m_bReeling = false
             self:OnReelFinished()
-        end
-
-        if not owner:KeyDown(IN_RELOAD) then
-            self.m_bReeling = false
-            self:OnReelFinished()
         else
-            self:ThinkReeling()
+            if not owner:KeyDown(IN_RELOAD) then
+                self.m_bReeling = false
+                self:OnReelFinished()
+            else
+                self:ThinkReeling()
+            end
         end
     end
 end
 
-function SWEP:TranslateFOV(fov)
+function SWEP:TranslateFOV( fov )
     return fov - self.m_fFOVDecrease
 end
 
@@ -260,24 +261,19 @@ function SWEP:StartCommand( ply, cmd )
         local dmxChanged = dmx ~= 0
         local dmyChanged = dmy ~= 0
 
-        -- self.m_fYaw     = math.Clamp( self.m_fYaw - dmx, -180, 180 )
         if dmxChanged or dmyChanged then
-            self.m_fNextPoseDecayTime = CurTime()
+            -- self:SetNextPoseDecayTime( CurTime() + 0.3 )
 
             if dmxChanged then
-                -- self.m_fPoseYawTarget = self.m_fPoseYawTarget - dmx
-                self:SetPoseYaw( math.Clamp( self:GetPoseYaw() - dmx, -180, 180 ) )
+                self:SetPoseYawTarget( math.Clamp( self:GetPoseYawTarget() - dmx, -50, 50 ) )
             end
 
             if dmyChanged then
-                -- self:SetPosePitch( math.Clamp( self:GetPosePitch() + dmy, -90, 90 ) )
+                self:SetPosePitchTarget( math.Clamp( self:GetPosePitchTarget() + dmy, -50, 50 ) )
             end
-
         end
-        -- yaw      in [-50, 60]
-        -- pitch    in [-50, 50]
 
-        cmd:SetViewAngles(self.m_aFocusAngle)
+        cmd:SetViewAngles( self.m_aFocusAngle + Angle( self:GetPosePitch() * 0.3, self:GetPoseYaw() * 0.3, 0.0 ) )
 
         if cmd:KeyDown(IN_SPEED) then
             local step = 0.1 * FrameTime()
@@ -295,12 +291,12 @@ function SWEP:StartCommand( ply, cmd )
     end
 end
 
-function SWEP:SetupMove(ply, mv, cmd)
+function SWEP:SetupMove( ply, mv, cmd )
     local owner = self:GetOwner()
     if ply ~= owner then return end
 
     if self.m_bFocused then
-        mv:SetMaxClientSpeed(mv:GetMaxClientSpeed() * 0.3)
+        mv:SetMaxClientSpeed( mv:GetMaxClientSpeed() * 0.3 )
     end
 end
 
@@ -311,8 +307,7 @@ end
 
 
 function SWEP:OnActionFailed()
-    self:GetOwner():AnimRestartGestureNetworked(GESTURE_SLOT_ATTACK_AND_RELOAD, ACT_HL2MP_GESTURE_RANGE_ATTACK_CROSSBOW, true)
-    -- self:GetOwner():SetLayerDuration(GESTURE_SLOT_ATTACK_AND_RELOAD, 1)
+    self:GetOwner():AnimRestartGestureNetworked( GESTURE_SLOT_ATTACK_AND_RELOAD, ACT_HL2MP_GESTURE_RANGE_ATTACK_CROSSBOW, true )
 end
 
 
@@ -320,7 +315,7 @@ end
         Focus
 --]]
 function SWEP:SetFocusCooldown(time)
-    self:SetNextSecondaryFire(CurTime() + time)
+    self:SetNextSecondaryFire( CurTime() + time )
 end
 
 function SWEP:StartFocus()
@@ -357,9 +352,12 @@ function SWEP:OnFocusFinished()
     self.m_fFOVDecreaseTo   = 0.0
     self.m_fFOVDecreaseFraction = 0.0
 
-    self:SetHoldType(self.HoldType)
+    self:SetHoldType( self.HoldType )
 
-    self:SetFocusCooldown(0.3)
+    self:SetPoseYawTarget( 0.0 )
+    self:SetPosePitchTarget( 0.0 )
+
+    self:SetFocusCooldown( 0.3 )
 end
 
 
@@ -386,7 +384,7 @@ function SWEP:ThinkCasting()
         local fraction       = math.min(1.0, self.m_fCastFraction + step)
 
         self.m_fCastFraction = fraction
-        self.m_fCastForce    = Lerp(math.ease.InExpo(fraction), 0.0, 1.0)
+        self.m_fCastForce    = Lerp(math.ease.InOutSine(fraction), 0.0, 1.0)
     end
 end
 
@@ -395,7 +393,7 @@ function SWEP:OnCastStartFailed()
 
     self:EmitSound("Physhing.NoFocus")
 
-    self:SetCastCooldown(0.3)
+    self:SetCastCooldown( 1.0 )
 end
 
 function SWEP:OnCastFailed()
@@ -421,43 +419,6 @@ function SWEP:OnCastFinished()
     self.m_sndShoot:Play()
     self.m_sndShoot:FadeOut(1.2)
 
-    if SERVER and false then
-        local eo = ents.Create("prop_physics")
-        eo:SetModel("models/props_interiors/pot01a.mdl")
-
-        if self.UseIndependentModel then
-            local pos = self:CalculateFishingLineOrigin()
-            eo:SetPos(pos)
-        end
-
-        eo:SetParent(self:GetOwner(), self:GetOwner():LookupAttachment("anim_attachment_S"))
-        eo:Spawn()
-
-        self.eo = eo
-
-        local e = ents.Create("physhing_bobber_default")
-        e:SetPos(self:GetPos())
-        e:Spawn()
-
-        -- local const = constraint.Elastic(
-        --     e, eo,
-        --     0, 0,
-        --     vector_origin, vector_origin,
-        --     6000, 1200, 0, "", 1
-        -- )
-
-        local const = constraint.Rope(
-            e, eo,
-            0, 0,
-            vector_origin, vector_origin,
-            50, nil, nil, 0.5,
-            "cable/rope"
-        )
-
-        -- print(const)
-    end
-
-
     self.m_fCastFraction = 0.0
     self.m_fCastForce    = 0.0
 
@@ -468,7 +429,7 @@ end
 --[[
         Reel
 --]]
-function SWEP:SetReelCooldown(time)
+function SWEP:SetReelCooldown( time )
     self.m_fNextReelTime = CurTime() + time
 end
 
@@ -491,7 +452,7 @@ function SWEP:OnReelStartFailed()
 
     self:EmitSound("Physhing.NoFocus")
 
-    self:SetReelCooldown(0.3)
+    self:SetReelCooldown( 1.0 )
 end
 
 function SWEP:OnReelStarted()

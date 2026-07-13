@@ -42,6 +42,7 @@ do
         return tbl
     end
 end
+physhing.bobbers = bobbers
 
 local catches = {
     All = map()
